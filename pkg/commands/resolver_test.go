@@ -381,3 +381,43 @@ func yamlToTmpFile(t *testing.T, yaml []byte) string {
 
 	return tmpfile.Name()
 }
+
+func TestGobuildOptionsDefaultPlatformFromEnv(t *testing.T) {
+	for _, c := range []struct {
+		description string
+		goos        string
+		goarch      string
+		goarm       string
+		want        string
+	}{{
+		description: "GOARM sets the variant for arm",
+		goos:        "linux", goarch: "arm", goarm: "7",
+		want: "linux/arm/v7",
+	}, {
+		description: "arm without GOARM has no variant",
+		goos:        "linux", goarch: "arm",
+		want: "linux/arm",
+	}, {
+		description: "GOARM is ignored for arm64, which has no GOARM variant",
+		goos:        "linux", goarch: "arm64", goarm: "7",
+		want: "linux/arm64",
+	}, {
+		description: "GOARM is ignored for amd64",
+		goos:        "linux", goarch: "amd64", goarm: "7",
+		want: "linux/amd64",
+	}} {
+		t.Run(c.description, func(t *testing.T) {
+			t.Setenv("GOOS", c.goos)
+			t.Setenv("GOARCH", c.goarch)
+			t.Setenv("GOARM", c.goarm)
+
+			bo := &options.BuildOptions{}
+			if _, err := gobuildOptions(bo); err != nil {
+				t.Fatalf("gobuildOptions() = %v", err)
+			}
+			if got := strings.Join(bo.Platforms, ","); got != c.want {
+				t.Errorf("platforms = %q, want %q", got, c.want)
+			}
+		})
+	}
+}
