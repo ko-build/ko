@@ -10,8 +10,14 @@ permissions: {}
 
 jobs:
   e2e-tests:
-    name: e2e tests
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+        - ubuntu-latest
+        - ubuntu-26.04-arm
+    name: e2e tests ${{ matrix.platform }}
+    runs-on: ${{ matrix.platform }}
     env:
       # go-containerregistry v0.21.7+ treats '*.localhost' hostnames as insecure (HTTP) registries.
       # This works both for `ko` and our own tag-to-digest resolution logic,
