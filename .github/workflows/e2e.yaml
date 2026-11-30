@@ -96,3 +96,25 @@ jobs:
           # Check that --debug adds dlv to the image, and that dlv is runnable.
           docker run --entrypoint="dlv" $(go run ./ build ./test/ --platform=${PLATFORM} --debug) version | grep "Delve Debugger"
         fi
+
+    - name: GOARM does not apply to arm64
+      if: matrix.platform == 'ubuntu-latest'
+      env:
+        KO_DOCKER_REPO: ko.local
+      shell: bash
+      run: |
+        # GOARM applies only to GOARCH=arm. An exported GOARM with GOARCH=arm64
+        # must stay linux/arm64. Before the https://github.com/ko-build/ko/pull/1802, ko asks for linux/arm64/v7 and
+        # the base image match fails.
+        ref=$(GOOS=linux GOARCH=arm64 GOARM=7 go run ./ build ./test --preserve-import-paths)
+        osarch=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$ref")
+        variant=$(docker image inspect --format '{{.Variant}}' "$ref")
+        test "$osarch" = "linux/arm64"
+        test -z "$variant"
+        
+        # The 32-bit case still has to honor GOARM.
+        ref=$(GOOS=linux GOARCH=arm GOARM=7 go run ./ build ./test --preserve-import-paths)
+        osarch=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$ref")
+        variant=$(docker image inspect --format '{{.Variant}}' "$ref")
+        test "$osarch" = "linux/arm"
+        test "$variant" = "v7"
