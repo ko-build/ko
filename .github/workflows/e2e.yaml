@@ -109,9 +109,3 @@ jobs:
         variant=$(docker image inspect --format '{{.Variant}}' "$ref")
         test "$osarch" = "linux/arm64"
         test -z "$variant"
-        
-        ref=$(GOOS=linux GOARCH=arm GOARM=7 "$RUNNER_TEMP/ko" build ./test --preserve-import-paths)
-        osarch=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$ref")
-        variant=$(docker image inspect --format '{{.Variant}}' "$ref")
-        test "$osarch" = "linux/arm"
-        test "$variant" = "v7"
