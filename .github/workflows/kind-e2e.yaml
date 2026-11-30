@@ -14,8 +14,13 @@ jobs:
       fail-fast: false
       matrix:
         platform:
-        - ubuntu-latest
-        - ubuntu-26.04-arm
+          - ubuntu-latest
+          - ubuntu-26.04-arm
+        include:
+          - platform: ubuntu-latest
+            goplatform: linux/amd64
+          - platform: ubuntu-26.04-arm
+            goplatform: linux/arm64
     name: e2e tests ${{ matrix.platform }}
     runs-on: ${{ matrix.platform }}
     env:
@@ -63,7 +68,7 @@ jobs:
 
         # Test ko run with kind load
         # This tests that --labels are passed to kubectl, and -wait is passed to the test binary.
-        KO_DOCKER_REPO=kind.local ko run ./test --platform=all -- --labels=foo=bar -- -wait=false
+        KO_DOCKER_REPO=kind.local ko run ./test --platform=${{ matrix.goplatform }} -- --labels=foo=bar -- -wait=false
 
     - name: Check SBOM
       run: |
