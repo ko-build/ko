@@ -10,8 +10,19 @@ permissions: {}
 
 jobs:
   e2e-tests:
-    name: e2e tests
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - ubuntu-latest
+          - ubuntu-26.04-arm
+        include:
+          - platform: ubuntu-latest
+            goplatform: linux/amd64
+          - platform: ubuntu-26.04-arm
+            goplatform: linux/arm64
+    name: e2e tests ${{ matrix.platform }}
+    runs-on: ${{ matrix.platform }}
     env:
       # go-containerregistry v0.21.7+ treats '*.localhost' hostnames as insecure (HTTP) registries.
       # This works both for `ko` and our own tag-to-digest resolution logic,
@@ -46,7 +57,7 @@ jobs:
     - name: Run Smoke Test
       run: |
         # Test with kind load
-        KO_DOCKER_REPO=kind.local ko apply --platform=all -f ./test
+        KO_DOCKER_REPO=kind.local ko apply --platform=${{ matrix.goplatform }} -f ./test
         kubectl wait --timeout=10s --for=condition=Ready pod/kodata
         kubectl delete pod kodata
 
@@ -57,7 +68,7 @@ jobs:
 
         # Test ko run with kind load
         # This tests that --labels are passed to kubectl, and -wait is passed to the test binary.
-        KO_DOCKER_REPO=kind.local ko run ./test -- --labels=foo=bar -- -wait=false
+        KO_DOCKER_REPO=kind.local ko run ./test --platform=${{ matrix.goplatform }} -- --labels=foo=bar -- -wait=false
 
     - name: Check SBOM
       run: |

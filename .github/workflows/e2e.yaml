@@ -14,10 +14,8 @@ jobs:
       matrix:
         platform:
         - ubuntu-latest
-        # Pinned until go-containerregistry stops writing "sha256:<hex>" as the
-        # config entry name in docker-load tarballs; Docker 29.7 on
-        # windows-latest rejects it. See ko-build/ko#1755.
-        - windows-2022
+        - ubuntu-26.04-arm
+        - windows-latest
 
     name: e2e ${{ matrix.platform }}
     runs-on: ${{ matrix.platform }}
@@ -33,6 +31,17 @@ jobs:
     - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
       with:
         go-version: 'stable'
+
+    # Workaround for intermittent Windows runner bug where the Docker service
+    # fails to start on boot: https://github.com/actions/runner-images/issues/13729
+    - name: Ensure Docker daemon is running
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $dockerState = Get-Service -Name "docker"
+        if ($dockerState.Status -ne "Running") {
+          Start-Service -Name "docker"
+        }
 
     - name: Build and run ko container
       env:
@@ -99,3 +108,16 @@ jobs:
           # Check that --debug adds dlv to the image, and that dlv is runnable.
           docker run --entrypoint="dlv" $(go run ./ build ./test/ --platform=${PLATFORM} --debug) version | grep "Delve Debugger"
         fi
+
+    - name: GOARM does not apply to arm64
+      if: matrix.platform == 'ubuntu-latest'
+      env:
+        KO_DOCKER_REPO: ko.local
+      shell: bash
+      run: |
+        go build -o "$RUNNER_TEMP/ko" .
+        ref=$(GOOS=linux GOARCH=arm64 GOARM=7 "$RUNNER_TEMP/ko" build ./test --preserve-import-paths)
+        osarch=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$ref")
+        variant=$(docker image inspect --format '{{.Variant}}' "$ref")
+        test "$osarch" = "linux/arm64"
+        test -z "$variant"

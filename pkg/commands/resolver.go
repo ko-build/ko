@@ -69,8 +69,10 @@ func gobuildOptions(bo *options.BuildOptions) ([]build.Option, error) {
 			envPlatform = path.Join(goos, goarch)
 		}
 
-		// Use GOARM for variant if it's set and GOARCH is arm.
-		if strings.Contains(goarch, "arm") && goarm != "" {
+		// Use GOARM for variant if it's set and GOARCH is arm. GOARM does not
+		// apply to arm64, so GOARCH=arm64 with a stray GOARM must not turn
+		// into a linux/arm64/v7 platform that no arm64 image provides.
+		if goarch == "arm" && goarm != "" {
 			envPlatform = path.Join(envPlatform, "v"+goarm)
 		}
 
