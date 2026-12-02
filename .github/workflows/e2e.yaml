@@ -14,6 +14,7 @@ jobs:
       matrix:
         platform:
         - ubuntu-latest
+        - ubuntu-26.04-arm
         - windows-latest
 
     name: e2e ${{ matrix.platform }}
@@ -96,3 +97,16 @@ jobs:
           # Check that --debug adds dlv to the image, and that dlv is runnable.
           docker run --entrypoint="dlv" $(go run ./ build ./test/ --platform=${PLATFORM} --debug) version | grep "Delve Debugger"
         fi
+
+    - name: GOARM does not apply to arm64
+      if: matrix.platform == 'ubuntu-latest'
+      env:
+        KO_DOCKER_REPO: ko.local
+      shell: bash
+      run: |
+        go build -o "$RUNNER_TEMP/ko" .
+        ref=$(GOOS=linux GOARCH=arm64 GOARM=7 "$RUNNER_TEMP/ko" build ./test --preserve-import-paths)
+        osarch=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$ref")
+        variant=$(docker image inspect --format '{{.Variant}}' "$ref")
+        test "$osarch" = "linux/arm64"
+        test -z "$variant"
