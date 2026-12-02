@@ -32,6 +32,16 @@ jobs:
       with:
         go-version: 'stable'
 
+    # Work around an intermittent Windows runner issue where Docker fails to start on boot.
+    - name: Ensure Docker daemon is running
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $dockerState = Get-Service -Name "docker"
+        if ($dockerState.Status -ne "Running") {
+          Start-Service -Name "docker"
+        }
+
     - name: Build and run ko container
       env:
         KO_DOCKER_REPO: ko.local
