@@ -345,6 +345,7 @@ func ResolveFilesToWriter(
 	errs, ctx := errgroup.WithContext(ctx)
 
 	var futures []resolvedFuture
+	var writeErr error
 	for {
 		// Each iteration, if there is anything in the list of futures,
 		// listen to it in addition to the file enumerating channel.
@@ -402,19 +403,22 @@ func ResolveFilesToWriter(
 			// We listen to the futures in order to be respectful of
 			// the kubectl apply ordering, which matters!
 			futures = futures[1:]
-			if ok {
+			if ok && writeErr == nil {
 				// Write the next body and a trailing delimiter.
 				// We write the delimiter LAST so that when streamed to
 				// kubectl it knows that the resource is complete and may
 				// be applied.
-				out.Write(append(b, []byte("\n---\n")...))
+				_, writeErr = out.Write(append(b, []byte("\n---\n")...))
 			}
 		}
 	}
 
 	// Make sure we exit with an error.
 	// See https://github.com/ko-build/ko/issues/84
-	return errs.Wait()
+	if err := errs.Wait(); err != nil {
+		return err
+	}
+	return writeErr
 }
 
 func resolveFile(
