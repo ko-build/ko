@@ -24,6 +24,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -83,6 +84,20 @@ func (m *erroringClient) ImageTag(context.Context, client.ImageTagOptions) (clie
 
 func (m *erroringClient) ImageInspect(_ context.Context, _ string, _ ...client.ImageInspectOption) (client.ImageInspectResult, error) {
 	return client.ImageInspectResult{InspectResponse: m.inspectResp}, m.inspectErr
+}
+
+func TestResolveFilesToWriterReturnsWriteError(t *testing.T) {
+	manifest := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(manifest, []byte("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: test\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	reader, writer := io.Pipe()
+	reader.Close()
+
+	fo := &options.FilenameOptions{Filenames: []string{manifest}}
+	if err := ResolveFilesToWriter(t.Context(), nil, nil, fo, &options.SelectorOptions{}, writer); !errors.Is(err, io.ErrClosedPipe) {
+		t.Errorf("ResolveFilesToWriter() = %v, want %v", err, io.ErrClosedPipe)
+	}
 }
 
 func TestResolveMultiDocumentYAMLs(t *testing.T) {
