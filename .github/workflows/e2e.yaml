@@ -32,7 +32,8 @@ jobs:
       with:
         go-version: 'stable'
 
-    # Work around an intermittent Windows runner issue where Docker fails to start on boot.
+    # Workaround for intermittent Windows runner bug where the Docker service
+    # fails to start on boot: https://github.com/actions/runner-images/issues/13729
     - name: Ensure Docker daemon is running
       if: runner.os == 'Windows'
       shell: pwsh
