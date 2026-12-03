@@ -19,4 +19,4 @@ jobs:
       with:
         persist-credentials: false
 
-    - uses: chainguard-dev/actions/donotsubmit@2993c8809dbe6a42dd25a9029084911611d971d2 # main
+    - uses: chainguard-dev/actions/donotsubmit@c66754a60e304cf975e46082140547262fbe76f4 # main
