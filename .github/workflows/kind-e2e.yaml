@@ -47,7 +47,7 @@ jobs:
       run: go install ./
 
     - name: Setup Cluster
-      uses: chainguard-dev/actions/setup-kind@2993c8809dbe6a42dd25a9029084911611d971d2 # main
+      uses: chainguard-dev/actions/setup-kind@c66754a60e304cf975e46082140547262fbe76f4 # main
       with:
         registry-authority: ${{ env.REGISTRY_NAME }}:${{ env.REGISTRY_PORT }}
 
@@ -87,4 +87,4 @@ jobs:
 
     - name: Collect diagnostics and upload
       if: ${{ failure() }}
-      uses: chainguard-dev/actions/kind-diag@2993c8809dbe6a42dd25a9029084911611d971d2 # main
+      uses: chainguard-dev/actions/kind-diag@c66754a60e304cf975e46082140547262fbe76f4 # main

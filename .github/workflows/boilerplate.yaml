@@ -33,7 +33,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: chainguard-dev/actions/boilerplate@2993c8809dbe6a42dd25a9029084911611d971d2 # main
+      - uses: chainguard-dev/actions/boilerplate@c66754a60e304cf975e46082140547262fbe76f4 # main
         with:
           extension: ${{ matrix.extension }}
           language: ${{ matrix.language }}
