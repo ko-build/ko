@@ -350,6 +350,17 @@ func TestGoEnv(t *testing.T) {
 	require.Equal(t, runtime.GOARCH, goVars["GOARCH"])
 }
 
+func TestGoEnvQuotedValue(t *testing.T) {
+	// "go env" quotes values for the shell and escapes an embedded single
+	// quote as '\''. The value must come back exactly as it was set.
+	gopath := filepath.Join(t.TempDir(), "o'brien", "go")
+	t.Setenv("GOPATH", gopath)
+
+	goVars, err := goenv(context.TODO())
+	require.NoError(t, err)
+	require.Equal(t, gopath, goVars["GOPATH"])
+}
+
 func TestCreateTemplateData(t *testing.T) {
 	t.Run("empty creation time", func(t *testing.T) {
 		params, err := createTemplateData(context.TODO(), buildContext{dir: t.TempDir()})

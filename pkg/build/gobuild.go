@@ -16,9 +16,9 @@ package build
 
 import (
 	"archive/tar"
-	"bufio"
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	gb "go/build"
@@ -443,7 +443,10 @@ func build(ctx context.Context, buildCtx buildContext) (string, error) {
 
 func goenv(ctx context.Context) (map[string]string, error) {
 	gobin := getGoBinary()
-	cmd := exec.CommandContext(ctx, gobin, "env")
+	// Use -json rather than parsing the shell-formatted output, which quotes
+	// values for the shell (e.g. ' becomes '\'') and, on Windows, prefixes
+	// every line with "set ".
+	cmd := exec.CommandContext(ctx, gobin, "env", "-json")
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
@@ -452,26 +455,7 @@ func goenv(ctx context.Context) (map[string]string, error) {
 	}
 
 	env := make(map[string]string)
-	scanner := bufio.NewScanner(bytes.NewReader(stdout.Bytes()))
-
-	line := 0
-	for scanner.Scan() {
-		line++
-		kv := strings.SplitN(scanner.Text(), "=", 2)
-		if len(kv) != 2 {
-			return nil, fmt.Errorf("go env: failed parsing line: %d", line)
-		}
-		key := strings.TrimSpace(kv[0])
-		value := strings.TrimSpace(kv[1])
-
-		// Unquote the value. Handle single or double quoted strings.
-		if len(value) > 1 && ((value[0] == '\'' && value[len(value)-1] == '\'') ||
-			(value[0] == '"' && value[len(value)-1] == '"')) {
-			value = value[1 : len(value)-1]
-		}
-		env[key] = value
-	}
-	if err := scanner.Err(); err != nil {
+	if err := json.Unmarshal(stdout.Bytes(), &env); err != nil {
 		return nil, fmt.Errorf("go env: failed parsing: %w", err)
 	}
 	return env, nil
