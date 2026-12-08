@@ -7,7 +7,7 @@ configure `ko`'s behavior using a `.ko.yaml` file. The location of this file can
 
 ### Overriding Base Images
 
-By default, `ko` bases images on `cgr.dev/chainguard/static`. This is a
+By default, `ko` bases images on `cgr.dev/chainguard/static:latest-tzdata`. This is a
 small image that provides the bare necessities to run your Go binary.
 
 You can override this base image in two ways:
