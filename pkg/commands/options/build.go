@@ -31,7 +31,7 @@ import (
 
 const (
 	// configDefaultBaseImage is the default base image if not specified in .ko.yaml.
-	configDefaultBaseImage = "cgr.dev/chainguard/static:latest"
+	configDefaultBaseImage = "cgr.dev/chainguard/static:latest-tzdata"
 )
 
 // BuildOptions represents options for the ko builder.
