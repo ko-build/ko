@@ -70,7 +70,7 @@ func EnumerateFiles(fo *FilenameOptions) chan string {
 				// Don't check extension if the filepath was passed explicitly
 				if path != paths {
 					switch filepath.Ext(path) {
-					case ".json", ".yaml":
+					case ".json", ".yaml", ".yml":
 						// Process these.
 					default:
 						return nil
