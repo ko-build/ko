@@ -29,7 +29,13 @@ var spdxIDChars = regexp.MustCompile(`^[a-zA-Z0-9.-]+$`)
 
 func modulePackageName(mod *debug.Module) string {
 	id := strings.ReplaceAll(mod.Path, "/", ".") + "-" + mod.Version
-	if spdxIDChars.MatchString(id) {
+	// Replacing "/" with "." is ambiguous when a path element after the
+	// first contains a ".": example.com/foo.bar and example.com/foo/bar
+	// would both become example.com.foo.bar. A "-" in the version is
+	// likewise ambiguous with the "-" separating path and version.
+	// Hash those, like IDs with characters SPDX does not allow.
+	first, rest, _ := strings.Cut(mod.Path, "/")
+	if spdxIDChars.MatchString(id) && strings.Contains(first, ".") && !strings.Contains(rest, ".") && !strings.Contains(mod.Version, "-") {
 		return "SPDXRef-Package-" + id
 	}
 

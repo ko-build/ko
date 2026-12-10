@@ -29,7 +29,9 @@ func TestGenerateImageSPDXModuleIDs(t *testing.T) {
 		"\tmod\texample.com/app\t(devel)\t\n" +
 		"\tdep\texample.com/lib_name\tv1.2.3\t\n" +
 		"\tdep\texample.com/lib-name\tv1.2.3\t\n" +
-		"\tdep\texample.com/legacy\tv2.0.0+incompatible\t\n"
+		"\tdep\texample.com/legacy\tv2.0.0+incompatible\t\n" +
+		"\tdep\texample.com/foo.bar\tv1.2.3\t\n" +
+		"\tdep\texample.com/foo/bar\tv1.2.3\t\n"
 	data, err := GenerateImageSPDX("test", []byte(modules), signed.Image(empty.Image))
 	if err != nil {
 		t.Fatal(err)
