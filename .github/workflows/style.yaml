@@ -24,7 +24,7 @@ jobs:
         with:
           go-version: 'stable'
 
-      - uses: chainguard-dev/actions/gofmt@c66754a60e304cf975e46082140547262fbe76f4
+      - uses: chainguard-dev/actions/gofmt@66cc166db82dbe7322a81f751e1208ec9ce7d96b
         with:
           args: -s
 
@@ -44,7 +44,7 @@ jobs:
         with:
           go-version: 'stable'
 
-      - uses: chainguard-dev/actions/goimports@c66754a60e304cf975e46082140547262fbe76f4
+      - uses: chainguard-dev/actions/goimports@66cc166db82dbe7322a81f751e1208ec9ce7d96b
 
   lint:
     name: Lint
@@ -64,10 +64,10 @@ jobs:
         with:
           go-version: 'stable'
 
-      - uses: chainguard-dev/actions/trailing-space@c66754a60e304cf975e46082140547262fbe76f4
+      - uses: chainguard-dev/actions/trailing-space@66cc166db82dbe7322a81f751e1208ec9ce7d96b
         if: ${{ always() }}
 
-      - uses: chainguard-dev/actions/eof-newline@c66754a60e304cf975e46082140547262fbe76f4
+      - uses: chainguard-dev/actions/eof-newline@66cc166db82dbe7322a81f751e1208ec9ce7d96b
         if: ${{ always() }}
 
       - uses: reviewdog/action-misspell@ebdfc4655a67997a255a63b9e4b71abf32c98e6b # v1.31.1
