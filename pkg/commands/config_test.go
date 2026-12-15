@@ -18,6 +18,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"testing"
 
 	"github.com/google/go-containerregistry/pkg/crane"
@@ -68,5 +69,60 @@ func TestGetBaseImageLocalHonorsCanceledContext(t *testing.T) {
 	_, _, err := getBaseImage(bo)(ctx, "ko://example.com/helloworld")
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("getBaseImage() = %v, want context.Canceled", err)
+	}
+}
+
+func TestGetBaseImageConcurrentSameBase(t *testing.T) {
+	const namespace = "base"
+	s, err := registryServerWithImage(namespace)
+	if err != nil {
+		t.Fatalf("could not create test registry server: %v", err)
+	}
+	defer s.Close()
+
+	baseImage := fmt.Sprintf("%s/%s", s.Listener.Addr(), namespace)
+	wantDigest, err := crane.Digest(baseImage)
+	if err != nil {
+		t.Fatalf("crane.Digest(%s): %v", baseImage, err)
+	}
+
+	for _, cache := range []string{"disabled", "disk"} {
+		t.Run(cache, func(t *testing.T) {
+			cacheDir := ""
+			if cache == "disk" {
+				cacheDir = t.TempDir()
+			}
+			t.Setenv("KOCACHE", cacheDir)
+			baseFn := getBaseImage(&options.BuildOptions{BaseImage: baseImage})
+
+			const workers = 32
+			var ready, done sync.WaitGroup
+			ready.Add(workers)
+			done.Add(workers)
+			start := make(chan struct{})
+			for i := 0; i < workers; i++ {
+				go func() {
+					defer done.Done()
+					ready.Done()
+					<-start
+					_, res, err := baseFn(context.Background(), "ko://example.com/helloworld")
+					if err != nil {
+						t.Errorf("getBaseImage(): %v", err)
+						return
+					}
+					digest, err := res.Digest()
+					if err != nil {
+						t.Errorf("res.Digest(): %v", err)
+						return
+					}
+					if digest.String() != wantDigest {
+						t.Errorf("got digest %s, wanted %s", digest, wantDigest)
+					}
+				}()
+			}
+			ready.Wait()
+			close(start)
+			done.Wait()
+		})
 	}
 }
