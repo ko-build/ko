@@ -75,9 +75,11 @@ func getBaseImage(bo *options.BuildOptions) build.GetBase {
 	}
 
 	fetch := func(ctx context.Context, ref name.Reference) (build.Result, error) {
-		ropt = append(ropt, remote.WithContext(ctx))
+		opts := make([]remote.Option, len(ropt)+1)
+		copy(opts, ropt)
+		opts[len(ropt)] = remote.WithContext(ctx)
 
-		desc, err := remote.Get(ref, ropt...)
+		desc, err := remote.Get(ref, opts...)
 		if err != nil {
 			return nil, err
 		}
