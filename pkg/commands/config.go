@@ -58,16 +58,14 @@ func getBaseImage(bo *options.BuildOptions) build.GetBase {
 		userAgent = bo.UserAgent
 	}
 
-	ropt := []remote.Option{
+	puller, err := remote.NewPuller(
 		remote.WithAuthFromKeychain(keychain),
 		remote.WithUserAgent(userAgent),
-	}
-	puller, err := remote.NewPuller(ropt...)
+	)
 	if err != nil {
 		// This can't really happen.
 		panic(err)
 	}
-	ropt = append(ropt, remote.Reuse(puller))
 
 	cache, err := newCache(puller)
 	if err != nil {
@@ -75,9 +73,7 @@ func getBaseImage(bo *options.BuildOptions) build.GetBase {
 	}
 
 	fetch := func(ctx context.Context, ref name.Reference) (build.Result, error) {
-		ropt = append(ropt, remote.WithContext(ctx))
-
-		desc, err := remote.Get(ref, ropt...)
+		desc, err := puller.Get(ctx, ref)
 		if err != nil {
 			return nil, err
 		}
