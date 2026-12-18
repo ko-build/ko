@@ -190,7 +190,7 @@ func TestNewBuilder(t *testing.T) {
 		t.Fatalf("could not create test registry server: %v", err)
 	}
 	defer s.Close()
-	baseImage := fmt.Sprintf("%s/%s", s.Listener.Addr().String(), namespace)
+	baseImage := fmt.Sprintf("base/%s", s.Listener.Addr().String())
 
 	tests := []struct {
 		description             string
