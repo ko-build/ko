@@ -28,8 +28,7 @@ import (
 )
 
 func TestOverrideDefaultBaseImageUsingBuildOption(t *testing.T) {
-	namespace := "base"
-	s, err := registryServerWithImage(namespace)
+	s, err := registryServerWithImage()
 	if err != nil {
 		t.Fatalf("could not create test registry server: %v", err)
 	}
@@ -74,7 +73,7 @@ func TestGetBaseImageLocalHonorsCanceledContext(t *testing.T) {
 }
 
 func TestGetBaseImageConcurrentFetch(t *testing.T) {
-	s, err := registryServerWithImage("base")
+	s, err := registryServerWithImage()
 	if err != nil {
 		t.Fatalf("could not create test registry server: %v", err)
 	}
