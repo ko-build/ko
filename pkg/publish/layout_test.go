@@ -18,6 +18,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -49,11 +50,43 @@ func TestLayout(t *testing.T) {
 	}
 }
 
+func TestLayoutUppercasePath(t *testing.T) {
+	img, err := random.Image(1024, 1)
+	if err != nil {
+		t.Fatalf("random.Image() = %v", err)
+	}
+	h, err := img.Digest()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Image references must be lowercase, but layout paths often aren't,
+	// e.g. under /Users or in the default temp directory on macOS.
+	dir := filepath.Join(t.TempDir(), "Layout")
+
+	lp := NewLayout(dir)
+	d, err := lp.Publish(context.Background(), img, "github.com/google/ko/cmd/app")
+	if err != nil {
+		t.Fatalf("Publish() = %v", err)
+	}
+	if want := strings.ToLower(dir) + "@" + h.String(); d.String() != want {
+		t.Errorf("Publish() = %v, want %v", d, want)
+	}
+
+	stored, err := layout.ImageIndexFromPath(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stored.Image(h); err != nil {
+		t.Errorf("Image(%s) = %v", h, err)
+	}
+}
+
 func TestLayoutConcurrentPublish(t *testing.T) {
 	for _, existing := range []bool{false, true} {
 		t.Run(fmt.Sprintf("existing=%t", existing), func(t *testing.T) {
 			// The layout path is also used as an image reference, so it must
-			// not contain the uppercase characters in macOS's default temp path.
+			// not contain the "=" that t.TempDir() takes from the subtest name.
 			dir, err := os.MkdirTemp("/tmp", "ko-layout")
 			if err != nil {
 				t.Fatal(err)
