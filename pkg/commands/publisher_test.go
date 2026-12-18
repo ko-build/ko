@@ -27,8 +27,7 @@ import (
 )
 
 func TestPublishImages(t *testing.T) {
-	namespace := "base"
-	s, err := registryServerWithImage(namespace)
+	s, err := registryServerWithImage()
 	if err != nil {
 		t.Fatalf("could not create test registry server: %v", err)
 	}
