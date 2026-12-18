@@ -185,13 +185,12 @@ kind: Bar
 }
 
 func TestNewBuilder(t *testing.T) {
-	namespace := "base"
-	s, err := registryServerWithImage(namespace)
+	s, err := registryServerWithImage()
 	if err != nil {
 		t.Fatalf("could not create test registry server: %v", err)
 	}
 	defer s.Close()
-	baseImage := fmt.Sprintf("%s/%s", s.Listener.Addr().String(), namespace)
+	baseImage := fmt.Sprintf("%s/%s", s.Listener.Addr().String(), testBaseNamespace)
 
 	tests := []struct {
 		description             string
@@ -337,15 +336,18 @@ func TestNewPublisherCanPublish(t *testing.T) {
 	}
 }
 
+// testBaseNamespace is the repository name registryServerWithImage pushes its image to.
+const testBaseNamespace = "base"
+
 // registryServerWithImage starts a local registry and pushes a random image.
 // Use this to speed up tests, by not having to reach out to gcr.io for the default base image.
 // The registry uses a NOP logger to avoid spamming test logs.
 // Remember to call `defer Close()` on the returned `httptest.Server`.
-func registryServerWithImage(namespace string) (*httptest.Server, error) {
+func registryServerWithImage() (*httptest.Server, error) {
 	nopLog := log.New(io.Discard, "", 0)
 	r := registry.New(registry.Logger(nopLog))
 	s := httptest.NewServer(r)
-	imageName := fmt.Sprintf("%s/%s", s.Listener.Addr().String(), namespace)
+	imageName := fmt.Sprintf("%s/%s", s.Listener.Addr().String(), testBaseNamespace)
 	image, err := random.Image(1024, 1)
 	if err != nil {
 		return nil, fmt.Errorf("random.Image(): %w", err)
