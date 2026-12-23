@@ -70,7 +70,7 @@ jobs:
       - uses: chainguard-dev/actions/eof-newline@6c11b2df20bd863e112f1e122e2b2e07248e8464
         if: ${{ always() }}
 
-      - uses: reviewdog/action-misspell@ebdfc4655a67997a255a63b9e4b71abf32c98e6b # v1.31.1
+      - uses: reviewdog/action-misspell@e7d3587f2dc1c4648266ac00a4ab7142273e8300 # v1.31.2
         if: ${{ always() }}
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
