@@ -16,6 +16,7 @@ package resolve
 
 import (
 	"errors"
+	"strings"
 
 	y "github.com/dprotaso/go-yit"
 	"go.yaml.in/yaml/v4"
@@ -42,11 +43,27 @@ func MatchesSelector(doc *yaml.Node, selector labels.Selector) (bool, error) {
 		return false, nil
 	}
 
-	if kind == "List" {
+	if kind == "List" || (strings.HasSuffix(kind, "List") && hasItems(doc)) {
 		return listMatchesSelector(doc, selector)
 	}
 
 	return objMatchesSelector(doc, selector), nil
+}
+
+// hasItems reports whether the object has an "items" field that holds a
+// sequence of objects. Typed lists such as `kind: PodList`, which is what
+// kubectl writes when it serializes a list of objects, carry the same "items"
+// field as the generic `kind: List`.
+func hasItems(doc *yaml.Node) bool {
+	it := y.FromNode(doc).ValuesForMap(
+		// Key Predicate
+		y.WithStringValue("items"),
+		// Value Predicate
+		y.WithKind(yaml.SequenceNode),
+	)
+
+	_, ok := it()
+	return ok
 }
 
 func docKind(doc *yaml.Node) (string, error) {
