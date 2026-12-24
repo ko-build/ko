@@ -113,6 +113,37 @@ items:
   metadata:
     name: rss-db
 `
+
+	podTypedList = `apiVersion: v1
+kind: PodList
+metadata:
+  resourceVersion: ""
+items:
+- apiVersion: v1
+  kind: Pod
+  metadata:
+    labels:
+      app: web
+    name: rss-site
+- apiVersion: v1
+  kind: Pod
+  metadata:
+    labels:
+      app: db
+    name: rss-db
+`
+	webPodTypedList = `apiVersion: v1
+kind: PodList
+metadata:
+  resourceVersion: ""
+items:
+- apiVersion: v1
+  kind: Pod
+  metadata:
+    labels:
+      app: web
+    name: rss-site
+`
 )
 
 func TestMatchesSelector(t *testing.T) {
@@ -194,6 +225,17 @@ func TestMatchesSelector(t *testing.T) {
 		desc:     "selector matching no element of list object",
 		input:    podList,
 		selector: labels.Nothing(),
+		matches:  false,
+	}, {
+		desc:     "selector matching elements of typed list object",
+		input:    podTypedList,
+		selector: webSelector,
+		output:   webPodTypedList,
+		matches:  true,
+	}, {
+		desc:     "selector matching no element of typed list object",
+		input:    podTypedList,
+		selector: selector(`app=other`),
 		matches:  false,
 	}}
 
