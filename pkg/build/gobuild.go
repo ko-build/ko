@@ -22,6 +22,8 @@ import (
 	"errors"
 	"fmt"
 	gb "go/build"
+	"go/parser"
+	"go/token"
 	"io"
 	"log"
 	"maps"
@@ -30,6 +32,7 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"text/template"
@@ -250,17 +253,46 @@ func (g *gobuild) IsSupportedReference(s string) error {
 	if dir == "." {
 		dir = ""
 	}
-	pkgs, err := packages.Load(&packages.Config{Dir: dir, Mode: packages.NeedName}, ref.Path())
+	pkgs, err := packages.Load(&packages.Config{Dir: dir, Mode: packages.NeedName | packages.NeedFiles}, ref.Path())
 	if err != nil {
 		return fmt.Errorf("error loading package from %s: %w", ref.Path(), err)
 	}
 	if len(pkgs) != 1 {
 		return fmt.Errorf("found %d local packages, expected 1", len(pkgs))
 	}
-	if pkgs[0].Name != "main" {
-		return errors.New("importpath is not `package main`")
+	pkg := pkgs[0]
+	if pkg.Name == "main" || isConstrainedMain(pkg) {
+		return nil
 	}
-	return nil
+	if pkg.Name == "" && len(pkg.Errors) > 0 {
+		// The package could not be loaded, so we can't tell whether it is a
+		// command. Report why instead of claiming that it isn't one.
+		return fmt.Errorf("error loading package from %s: %w", ref.Path(), pkg.Errors[0])
+	}
+	return errors.New("importpath is not `package main`")
+}
+
+// isConstrainedMain reports whether build constraints exclude all of the
+// package's Go files, and those files declare `package main`.
+//
+// Packages are loaded for the host platform and without the configured build
+// flags, so this is the case for e.g. a command that only builds for linux when
+// ko runs on macOS. Whether the package builds for the requested platforms is
+// left to `go build`.
+func isConstrainedMain(pkg *packages.Package) bool {
+	if pkg.Name != "" {
+		return false
+	}
+	for _, file := range pkg.IgnoredFiles {
+		if filepath.Ext(file) != ".go" || strings.HasSuffix(file, "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(token.NewFileSet(), file, nil, parser.PackageClauseOnly)
+		if err == nil && f.Name.Name == "main" {
+			return true
+		}
+	}
+	return false
 }
 
 func getGoarm(platform v1.Platform) (string, error) {
@@ -698,10 +730,12 @@ func (g *gobuild) kodataPath(ref reference) (string, error) {
 	if len(pkgs) != 1 {
 		return "", fmt.Errorf("found %d local packages, expected 1", len(pkgs))
 	}
-	if len(pkgs[0].GoFiles) == 0 {
+	// GoFiles is empty if the package doesn't build for the host platform.
+	files := slices.Concat(pkgs[0].GoFiles, pkgs[0].IgnoredFiles)
+	if len(files) == 0 {
 		return "", fmt.Errorf("package %s contains no Go files", pkgs[0])
 	}
-	return filepath.Join(filepath.Dir(pkgs[0].GoFiles[0]), "kodata"), nil
+	return filepath.Join(filepath.Dir(files[0]), "kodata"), nil
 }
 
 // Where kodata lives in the image.
