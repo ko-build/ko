@@ -1990,3 +1990,49 @@ func TestResolveKodataAllowedRootGitWorktree(t *testing.T) {
 		t.Errorf("resolveKodataAllowedRoot(%q) = %q, want git worktree root %q", kodataRoot, got, resolvedBase)
 	}
 }
+
+func TestUpdatePath(t *testing.T) {
+	tests := []struct {
+		desc    string
+		os      string
+		env     []string
+		appPath string
+		want    []string
+	}{{
+		desc:    "appends to an existing PATH",
+		os:      "linux",
+		env:     []string{"PATH=/usr/local/bin:/usr/bin"},
+		appPath: "/ko-app",
+		want:    []string{"PATH=/usr/local/bin:/usr/bin:/ko-app"},
+	}, {
+		desc:    "windows separates PATH entries with a semicolon",
+		os:      "windows",
+		env:     []string{`PATH=C:\Windows\system32;C:\Windows`},
+		appPath: `C:\ko-app`,
+		want:    []string{`PATH=C:\Windows\system32;C:\Windows;C:\ko-app`},
+	}, {
+		desc:    "adds PATH when the config has none",
+		os:      "linux",
+		env:     []string{"FOO=bar"},
+		appPath: "/ko-app",
+		want:    []string{"FOO=bar", "PATH=/ko-app"},
+	}, {
+		desc:    "adds PATH when the config has no environment",
+		os:      "windows",
+		appPath: `C:\ko-app`,
+		want:    []string{`PATH=C:\ko-app`},
+	}}
+
+	for _, test := range tests {
+		t.Run(test.desc, func(t *testing.T) {
+			cf := &v1.ConfigFile{OS: test.os}
+			cf.Config.Env = test.env
+
+			updatePath(cf, test.appPath)
+
+			if diff := cmp.Diff(test.want, cf.Config.Env); diff != "" {
+				t.Errorf("updatePath() diff (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
