@@ -403,6 +403,8 @@ func TestGobuildOptionsDefaultPlatformFromEnv(t *testing.T) {
 		goos        string
 		goarch      string
 		goarm       string
+		defaultEnv  []string
+		buildEnv    []string
 		want        string
 	}{{
 		description: "GOARM sets the variant for arm",
@@ -420,13 +422,52 @@ func TestGobuildOptionsDefaultPlatformFromEnv(t *testing.T) {
 		description: "GOARM is ignored for amd64",
 		goos:        "linux", goarch: "amd64", goarm: "7",
 		want: "linux/amd64",
+	}, {
+		description: "neither set",
+		want:        "linux/amd64",
+	}, {
+		description: "GOARCH without GOOS",
+		goarch:      "arm64",
+		want:        "linux/arm64",
+	}, {
+		description: "GOOS without GOARCH",
+		goos:        "windows",
+		want:        "windows/amd64",
+	}, {
+		description: "lone GOARCH that defaultEnv also sets",
+		goarch:      "arm64",
+		defaultEnv:  []string{"GOARCH=amd64"},
+		want:        "linux/amd64",
+	}, {
+		description: "lone GOARCH that a build's env also sets",
+		goarch:      "arm64",
+		buildEnv:    []string{"GOARCH=amd64"},
+		want:        "linux/amd64",
+	}, {
+		description: "lone GOOS that defaultEnv also sets",
+		goos:        "darwin",
+		defaultEnv:  []string{"GOOS=linux"},
+		want:        "linux/amd64",
+	}, {
+		description: "lone GOARCH when defaultEnv sets only GOOS",
+		goarch:      "arm64",
+		defaultEnv:  []string{"GOOS=linux"},
+		want:        "linux/arm64",
+	}, {
+		description: "both set although a build's env sets GOARCH",
+		goos:        "linux", goarch: "arm64",
+		buildEnv: []string{"GOARCH=amd64"},
+		want:     "linux/arm64",
 	}} {
 		t.Run(c.description, func(t *testing.T) {
 			t.Setenv("GOOS", c.goos)
 			t.Setenv("GOARCH", c.goarch)
 			t.Setenv("GOARM", c.goarm)
 
-			bo := &options.BuildOptions{}
+			bo := &options.BuildOptions{
+				DefaultEnv:   c.defaultEnv,
+				BuildConfigs: map[string]build.Config{"example.com/app": {Env: c.buildEnv}},
+			}
 			if _, err := gobuildOptions(bo); err != nil {
 				t.Fatalf("gobuildOptions() = %v", err)
 			}
