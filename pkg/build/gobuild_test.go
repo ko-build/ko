@@ -216,6 +216,87 @@ func TestGoBuildIsSupportedRefWithModules(t *testing.T) {
 	}
 }
 
+// writeModule writes the files, keyed by slash-separated path, to a new module
+// called example.com/app and returns its directory.
+func writeModule(t *testing.T, files map[string]string) string {
+	t.Helper()
+
+	dir := t.TempDir()
+	files["go.mod"] = "module example.com/app\n\ngo 1.21\n"
+	for name, content := range files {
+		file := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
+			t.Fatalf("MkdirAll() = %v", err)
+		}
+		if err := os.WriteFile(file, []byte(content), 0600); err != nil {
+			t.Fatalf("WriteFile() = %v", err)
+		}
+	}
+	return dir
+}
+
+func TestGoBuildIsSupportedRefBuildConstraints(t *testing.T) {
+	base, err := random.Image(1024, 3)
+	if err != nil {
+		t.Fatalf("random.Image() = %v", err)
+	}
+
+	notHost := "//go:build !" + runtime.GOOS + "\n\n"
+	dir := writeModule(t, map[string]string{
+		"cmd/otheros/main.go":    notHost + "package main\n\nfunc main() {}\n",
+		"cmd/tagged/main.go":     "//go:build sometag\n\npackage main\n\nfunc main() {}\n",
+		"pkg/otheros/lib.go":     notHost + "package otheros\n",
+		"pkg/gen/lib.go":         "package gen\n",
+		"pkg/gen/gen.go":         "//go:build ignore\n\npackage main\n\nfunc main() {}\n",
+		"pkg/onlytest/x_test.go": notHost + "package main\n",
+	})
+
+	ng, err := NewGo(context.Background(), dir, WithBaseImages(func(context.Context, string) (name.Reference, Result, error) { return baseRef, base, nil }))
+	if err != nil {
+		t.Fatalf("NewGo() = %v", err)
+	}
+
+	for _, test := range []struct {
+		importpath string
+		wantErr    string // empty if the reference is supported
+	}{
+		{importpath: "ko://example.com/app/cmd/otheros"},
+		{importpath: "ko://example.com/app/cmd/tagged"},
+		{importpath: "ko://example.com/app/pkg/otheros", wantErr: "build constraints exclude all Go files"},
+		{importpath: "ko://example.com/app/pkg/gen", wantErr: "importpath is not `package main`"},
+		{importpath: "ko://example.com/app/pkg/onlytest", wantErr: "error loading package"},
+		{importpath: "ko://example.com/app/cmd/nonexistent", wantErr: "example.com/app/cmd/nonexistent"},
+	} {
+		t.Run(test.importpath, func(t *testing.T) {
+			err := ng.IsSupportedReference(test.importpath)
+			if test.wantErr == "" {
+				if err != nil {
+					t.Errorf("IsSupportedReference(%q) = %v, want nil", test.importpath, err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), test.wantErr) {
+				t.Errorf("IsSupportedReference(%q) = %v, want error containing %q", test.importpath, err, test.wantErr)
+			}
+		})
+	}
+}
+
+func TestKodataPathBuildConstraints(t *testing.T) {
+	dir := writeModule(t, map[string]string{
+		"cmd/otheros/main.go":          "//go:build !" + runtime.GOOS + "\n\npackage main\n\nfunc main() {}\n",
+		"cmd/otheros/kodata/hello.txt": "hello\n",
+	})
+
+	got, err := (&gobuild{dir: dir}).kodataPath(newRef("ko://example.com/app/cmd/otheros"))
+	if err != nil {
+		t.Fatalf("kodataPath() = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(got, "hello.txt")); err != nil {
+		t.Errorf("kodataPath() = %q, want the package's kodata directory: %v", got, err)
+	}
+}
+
 func TestBuildEnv(t *testing.T) {
 	tests := []struct {
 		description  string
