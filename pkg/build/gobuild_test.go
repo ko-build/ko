@@ -1720,6 +1720,57 @@ func TestDebugger(t *testing.T) {
 	}
 }
 
+// TestDebuggerWindows checks that WithDebugger leaves the entrypoint of a
+// Windows image alone: Delve isn't added to images for that platform.
+func TestDebuggerWindows(t *testing.T) {
+	base, err := random.Image(1024, 3)
+	if err != nil {
+		t.Fatalf("random.Image() = %v", err)
+	}
+	cfg, err := base.ConfigFile()
+	if err != nil {
+		t.Fatalf("ConfigFile() = %v", err)
+	}
+	cfg = cfg.DeepCopy()
+	cfg.OS = "windows"
+	cfg.Architecture = "amd64"
+	base, err = mutate.ConfigFile(base, cfg)
+	if err != nil {
+		t.Fatalf("mutate.ConfigFile() = %v", err)
+	}
+	importpath := "github.com/google/ko"
+
+	ng, err := NewGo(
+		context.Background(),
+		"",
+		WithBaseImages(func(context.Context, string) (name.Reference, Result, error) { return baseRef, base, nil }),
+		WithPlatforms("windows/amd64"),
+		WithDebugger(),
+	)
+	if err != nil {
+		t.Fatalf("NewGo() = %v", err)
+	}
+
+	result, err := ng.Build(context.Background(), StrictScheme+importpath)
+	if err != nil {
+		t.Fatalf("Build() = %v", err)
+	}
+
+	img, ok := result.(v1.Image)
+	if !ok {
+		t.Fatalf("Build() not an Image: %T", result)
+	}
+
+	gotCfg, err := img.ConfigFile()
+	if err != nil {
+		t.Fatalf("ConfigFile() = %v", err)
+	}
+	wantEntrypoint := []string{`C:\ko-app\ko`}
+	if diff := cmp.Diff(wantEntrypoint, gotCfg.Config.Entrypoint); diff != "" {
+		t.Errorf("entrypoint (-want +got) = %s", diff)
+	}
+}
+
 // TestWalkRecursiveSymlinkTraversal verifies that walkRecursive rejects symlinks
 // in kodata/ that point outside the kodata root, preventing host files from being
 // packed into the container image.

@@ -1298,7 +1298,7 @@ func (g *gobuild) buildOne(ctx context.Context, refStr string, base v1.Image, pl
 	cfg.Config.Cmd = nil
 	if platform.OS == "windows" {
 		appPath := `C:\ko-app\` + appFileName
-		if g.debug {
+		if g.useDebugging(*platform) {
 			cfg.Config.Entrypoint = append([]string{"C:\\" + delvePath}, delveArgs...)
 			cfg.Config.Entrypoint = append(cfg.Config.Entrypoint, appPath)
 		} else {
