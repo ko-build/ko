@@ -233,14 +233,19 @@ func (d *defalt) Publish(ctx context.Context, br build.Result, s string) (name.R
 		no = append(no, name.Insecure)
 	}
 
-	g, ctx := errgroup.WithContext(ctx)
-	g.SetLimit(d.jobs)
-	for i, tagName := range d.tags {
+	// Check every tag before pushing any of them.
+	tags := make([]name.Tag, 0, len(d.tags))
+	for _, tagName := range d.tags {
 		tag, err := name.NewTag(fmt.Sprintf("%s:%s", d.namer(d.base, s), tagName), no...)
 		if err != nil {
 			return nil, err
 		}
+		tags = append(tags, tag)
+	}
 
+	g, ctx := errgroup.WithContext(ctx)
+	g.SetLimit(d.jobs)
+	for i, tag := range tags {
 		if i == 0 {
 			log.Printf("Publishing %v", tag)
 			g.Go(func() error {
