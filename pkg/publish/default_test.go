@@ -19,11 +19,14 @@ import (
 	"crypto/md5"
 	"encoding/hex"
 	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/google/go-containerregistry/pkg/crane"
 	"github.com/google/go-containerregistry/pkg/name"
@@ -237,5 +240,39 @@ func TestDefaultWithReleaseTag(t *testing.T) {
 		t.Errorf("Publish() = %v, wanted tag included: %v", d.String(), releaseTag)
 	} else if strings.Contains(d.String(), "@sha256:") {
 		t.Errorf("Publish() = %v, wanted no digest", d.String())
+	}
+}
+
+// blockingTransport holds every request until its context is canceled.
+type blockingTransport struct {
+	requests atomic.Int32
+}
+
+func (b *blockingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	b.requests.Add(1)
+	<-req.Context().Done()
+	return nil, req.Context().Err()
+}
+
+func TestDefaultInvalidTagPushesNothing(t *testing.T) {
+	transport := &blockingTransport{}
+	def, err := publish.NewDefault("registry.example.com/blah",
+		publish.WithTags([]string{"valid", "not a tag"}),
+		publish.WithTransport(transport),
+	)
+	if err != nil {
+		t.Fatalf("NewDefault() = %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if _, err := def.Publish(ctx, img, build.StrictScheme+"example.com/app"); err == nil {
+		t.Fatal("Publish() = nil, wanted an error")
+	}
+
+	// Give a push of the valid tag time to reach the registry.
+	time.Sleep(200 * time.Millisecond)
+	if n := transport.requests.Load(); n != 0 {
+		t.Errorf("Publish() sent %d requests to the registry, wanted none", n)
 	}
 }
