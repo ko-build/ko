@@ -30,6 +30,7 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"text/template"
@@ -1066,6 +1067,9 @@ func (g *gobuild) configForImportPath(ip string) Config {
 	if len(config.Flags) == 0 {
 		config.Flags = g.defaultFlags
 	}
+
+	// Platforms are built concurrently, so don't append to a shared slice.
+	config.Flags = slices.Clone(config.Flags)
 
 	if g.trimpath {
 		// The `-trimpath` flag removes file system paths from the resulting binary, to aid reproducibility.
