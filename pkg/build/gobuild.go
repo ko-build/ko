@@ -1378,6 +1378,14 @@ func buildLayer(appPath, file string, platform *v1.Platform, layerMediaType type
 // Append appPath to the PATH environment variable, if it exists. Otherwise,
 // set the PATH environment variable to appPath.
 func updatePath(cf *v1.ConfigFile, appPath string) {
+	// Windows separates PATH entries with a semicolon, every other platform
+	// ko builds for uses a colon. The separator comes from the image config so
+	// that a windows image does not end up with a single, unusable PATH entry.
+	separator := ":"
+	if cf.OS == "windows" {
+		separator = ";"
+	}
+
 	for i, env := range cf.Config.Env {
 		parts := strings.SplitN(env, "=", 2)
 		if len(parts) != 2 {
@@ -1386,7 +1394,7 @@ func updatePath(cf *v1.ConfigFile, appPath string) {
 		}
 		key, value := parts[0], parts[1]
 		if key == "PATH" {
-			value = fmt.Sprintf("%s:%s", value, appPath)
+			value = value + separator + appPath
 			cf.Config.Env[i] = "PATH=" + value
 			return
 		}
