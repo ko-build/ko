@@ -606,6 +606,33 @@ func TestBuildConfig(t *testing.T) {
 	}
 }
 
+func TestConfigForImportPathDoesNotModifySharedFlags(t *testing.T) {
+	// The spare capacity is what an append would write into.
+	defaultFlags := append(make([]string, 0, 4), "-v")
+	configFlags := append(make(FlagArray, 0, 4), "-race")
+
+	i, err := NewGo(context.Background(), "",
+		WithBaseImages(nilGetBase),
+		WithConfig(map[string]Config{"example.com/foo": {Flags: configFlags}}),
+		WithDefaultFlags(defaultFlags),
+		WithTrimpath(true),
+		WithDisabledOptimizations(),
+	)
+	if err != nil {
+		t.Fatalf("NewGo(): unexpected error: %+v", err)
+	}
+	gb := i.(*gobuild)
+	gb.configForImportPath("example.com/foo")
+	gb.configForImportPath("example.com/bar")
+
+	if diff := cmp.Diff([]string{"-v", "", "", ""}, defaultFlags[:4]); diff != "" {
+		t.Errorf("default flags were modified (-want, +got): %s", diff)
+	}
+	if diff := cmp.Diff(FlagArray{"-race", "", "", ""}, configFlags[:4]); diff != "" {
+		t.Errorf("build config flags were modified (-want, +got): %s", diff)
+	}
+}
+
 func nilGetBase(context.Context, string) (name.Reference, Result, error) {
 	return nil, nil, nil
 }
