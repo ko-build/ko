@@ -22,6 +22,7 @@ import (
 	"io"
 	"os"
 	"path"
+	"slices"
 	"strings"
 	"sync"
 
@@ -60,14 +61,19 @@ func gobuildOptions(bo *options.BuildOptions) ([]build.Option, error) {
 	}
 
 	if len(bo.Platforms) == 0 {
-		envPlatform := "linux/amd64"
-
 		goos, goarch, goarm := os.Getenv("GOOS"), os.Getenv("GOARCH"), os.Getenv("GOARM")
 
-		// Default to linux/amd64 unless GOOS and GOARCH are set.
-		if goos != "" && goarch != "" {
-			envPlatform = path.Join(goos, goarch)
+		// Default to linux/amd64. GOOS and GOARCH each override their half,
+		// because go build sees them even when only one is set. A lone one
+		// that .ko.yaml also sets is ignored: builds using it get that value.
+		lone := (goos == "") != (goarch == "")
+		if goos == "" || lone && configSetsEnv(bo, "GOOS") {
+			goos = "linux"
 		}
+		if goarch == "" || lone && configSetsEnv(bo, "GOARCH") {
+			goarch = "amd64"
+		}
+		envPlatform := path.Join(goos, goarch)
 
 		// Use GOARM for variant if it's set and GOARCH is arm. GOARM does not
 		// apply to arm64, so GOARCH=arm64 with a stray GOARM must not turn
@@ -145,6 +151,17 @@ func gobuildOptions(bo *options.BuildOptions) ([]build.Option, error) {
 	}
 
 	return opts, nil
+}
+
+// configSetsEnv reports whether defaultEnv or any build's env sets key.
+func configSetsEnv(bo *options.BuildOptions, key string) bool {
+	env := slices.Clone(bo.DefaultEnv)
+	for _, config := range bo.BuildConfigs {
+		env = append(env, config.Env...)
+	}
+	return slices.ContainsFunc(env, func(e string) bool {
+		return strings.HasPrefix(e, key+"=")
+	})
 }
 
 // NewBuilder creates a ko builder
