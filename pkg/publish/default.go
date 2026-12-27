@@ -151,7 +151,16 @@ func (d *defalt) pushResult(ctx context.Context, tag name.Tag, br build.Result) 
 	if err != nil {
 		return err
 	}
+	switch mt {
+	case types.OCIImageIndex, types.DockerManifestList, types.OCIManifestSchema1, types.DockerManifestSchema2:
+	default:
+		// Check this before starting the push below, so an unsupported
+		// result does not leave a push running in the background.
+		return fmt.Errorf("result image media type: %s", mt)
+	}
 
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	g, ctx := errgroup.WithContext(ctx)
 	g.SetLimit(d.jobs)
 
@@ -206,17 +215,21 @@ func (d *defalt) pushResult(ctx context.Context, tag name.Tag, br build.Result) 
 	case types.OCIImageIndex, types.DockerManifestList:
 		if sii, ok := br.(oci.SignedImageIndex); ok {
 			if err := walk.SignedEntity(ctx, sii, writePeripherals); err != nil {
+				// Cancel and await the push started above instead of
+				// leaving it running in the background.
+				cancel()
+				_ = g.Wait()
 				return err
 			}
 		}
 	case types.OCIManifestSchema1, types.DockerManifestSchema2:
 		if si, ok := br.(oci.SignedImage); ok {
 			if err := writePeripherals(ctx, si); err != nil {
+				cancel()
+				_ = g.Wait()
 				return err
 			}
 		}
-	default:
-		return fmt.Errorf("result image media type: %s", mt)
 	}
 
 	return g.Wait()
