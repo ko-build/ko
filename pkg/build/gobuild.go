@@ -1375,16 +1375,22 @@ func buildLayer(appPath, file string, platform *v1.Platform, layerMediaType type
 	}, tarball.WithCompressedCaching, tarball.WithMediaType(layerMediaType))
 }
 
+// pathListSeparator returns the separator between PATH entries on goos.
+//
+// This is the separator of the image being built, not of the machine running
+// ko: os.PathListSeparator would be the host's, so building a windows image
+// from linux would still join its PATH entries with a colon.
+func pathListSeparator(goos string) string {
+	if goos == "windows" {
+		return ";"
+	}
+	return ":"
+}
+
 // Append appPath to the PATH environment variable, if it exists. Otherwise,
 // set the PATH environment variable to appPath.
 func updatePath(cf *v1.ConfigFile, appPath string) {
-	// Windows separates PATH entries with a semicolon, every other platform
-	// ko builds for uses a colon. The separator comes from the image config so
-	// that a windows image does not end up with a single, unusable PATH entry.
-	separator := ":"
-	if cf.OS == "windows" {
-		separator = ";"
-	}
+	separator := pathListSeparator(cf.OS)
 
 	for i, env := range cf.Config.Env {
 		parts := strings.SplitN(env, "=", 2)
