@@ -16,9 +16,11 @@ package publish
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 	"strings"
+	"sync"
 
 	"github.com/google/go-containerregistry/pkg/name"
 	v1 "github.com/google/go-containerregistry/pkg/v1"
@@ -32,6 +34,7 @@ import (
 type recorder struct {
 	inner    Interface
 	fileName string
+	mu       sync.Mutex // protects wc
 	wc       io.Writer
 }
 
@@ -72,6 +75,8 @@ func (r *recorder) Publish(ctx context.Context, br build.Result, ref string) (na
 		references = append(references, result.String())
 	}
 
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	if r.wc == nil {
 		f, err := os.OpenFile(r.fileName, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0644)
 		if err != nil {
@@ -88,11 +93,14 @@ func (r *recorder) Publish(ctx context.Context, br build.Result, ref string) (na
 
 // Close implements Interface
 func (r *recorder) Close() error {
-	if err := r.inner.Close(); err != nil {
-		return err
+	innerErr := r.inner.Close()
+	r.mu.Lock()
+	wc := r.wc
+	r.wc = nil
+	r.mu.Unlock()
+	var closeErr error
+	if c, ok := wc.(io.Closer); ok {
+		closeErr = c.Close()
 	}
-	if c, ok := r.wc.(io.Closer); ok {
-		return c.Close()
-	}
-	return nil
+	return errors.Join(innerErr, closeErr)
 }
