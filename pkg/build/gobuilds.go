@@ -104,17 +104,22 @@ func (g *gobuilds) builder(importpath string) builderWithConfig {
 	if builderWithConfig, exists := g.builders[importpath]; exists {
 		return builderWithConfig
 	}
-	// second, try to find go builder by local path
+	// second, try to find a go builder that can build the import path from its directory
 	for _, builderWithConfig := range g.builders {
-		// Match go builder by trying to resolve the local path to a fully qualified import path. If successful, we have a winner.
+		// Match go builder by trying to resolve the local path to a fully qualified import path.
 		relPath, err := relativePath(builderWithConfig.config.Dir, importpath)
 		if err != nil {
 			// Cannot determine a relative path. Move on and try the next go builder.
 			continue
 		}
-		_, err = builderWithConfig.builder.QualifyImport(relPath)
+		qualified, err := builderWithConfig.builder.QualifyImport(relPath)
 		if err != nil {
 			// There's an error turning the local path into a fully qualified import path. Move on and try the next go builder.
+			continue
+		}
+		// QualifyImport also succeeds for packages that don't exist in the builder's directory, for example because they
+		// belong to another module. Move on and try the next go builder.
+		if err := builderWithConfig.builder.IsSupportedReference(qualified); err != nil {
 			continue
 		}
 		return builderWithConfig
