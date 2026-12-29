@@ -20,6 +20,9 @@ import (
 	"strings"
 	"testing"
 
+	v1 "github.com/google/go-containerregistry/pkg/v1"
+	"github.com/google/go-containerregistry/pkg/v1/empty"
+	"github.com/google/go-containerregistry/pkg/v1/mutate"
 	"github.com/google/go-containerregistry/pkg/v1/random"
 	kotesting "github.com/google/ko/pkg/internal/testing"
 	"github.com/google/ko/pkg/publish"
@@ -96,5 +99,77 @@ func TestDaemonDomain(t *testing.T) {
 		t.Errorf("Publish() = %v", err)
 	} else if got, want := d.String(), md5Hash(localDomain, importpath); !strings.HasPrefix(got, want) {
 		t.Errorf("Publish() = %v, wanted prefix %v", got, want)
+	}
+}
+
+func TestDaemonSinglePlatformIndex(t *testing.T) {
+	// A single --platform build produces an index with one image; loading it
+	// into the daemon must not depend on the host's GOOS/GOARCH.
+	t.Setenv("GOOS", "")
+	t.Setenv("GOARCH", "")
+
+	importpath := "github.com/google/ko"
+	img, err := random.Image(1024, 1)
+	if err != nil {
+		t.Fatalf("random.Image() = %v", err)
+	}
+	idx := mutate.AppendManifests(empty.Index, mutate.IndexAddendum{
+		Add:        img,
+		Descriptor: v1.Descriptor{Platform: &v1.Platform{OS: "linux", Architecture: "arm64"}},
+	})
+
+	client := &kotesting.MockDaemon{}
+	def, err := publish.NewDaemon(md5Hash, []string{}, publish.WithDockerClient(client))
+	if err != nil {
+		t.Fatalf("NewDaemon() = %v", err)
+	}
+
+	if _, err := def.Publish(context.Background(), idx, importpath); err != nil {
+		t.Errorf("Publish() = %v", err)
+	}
+}
+
+func TestDaemonIndexPicksHostPlatform(t *testing.T) {
+	// An index with several platforms still follows GOOS/GOARCH.
+	t.Setenv("GOOS", "linux")
+	t.Setenv("GOARCH", "arm64")
+
+	importpath := "github.com/google/ko"
+	amd64, err := random.Image(1024, 1)
+	if err != nil {
+		t.Fatalf("random.Image() = %v", err)
+	}
+	arm64, err := random.Image(1024, 1)
+	if err != nil {
+		t.Fatalf("random.Image() = %v", err)
+	}
+	idx := mutate.AppendManifests(empty.Index,
+		mutate.IndexAddendum{
+			Add:        amd64,
+			Descriptor: v1.Descriptor{Platform: &v1.Platform{OS: "linux", Architecture: "amd64"}},
+		},
+		mutate.IndexAddendum{
+			Add:        arm64,
+			Descriptor: v1.Descriptor{Platform: &v1.Platform{OS: "linux", Architecture: "arm64"}},
+		},
+	)
+
+	client := &kotesting.MockDaemon{}
+	def, err := publish.NewDaemon(md5Hash, []string{}, publish.WithDockerClient(client))
+	if err != nil {
+		t.Fatalf("NewDaemon() = %v", err)
+	}
+
+	ref, err := def.Publish(context.Background(), idx, importpath)
+	if err != nil {
+		t.Fatalf("Publish() = %v", err)
+	}
+
+	arm64Digest, err := arm64.Digest()
+	if err != nil {
+		t.Fatalf("arm64.Digest() = %v", err)
+	}
+	if got, want := ref.Identifier(), strings.Replace(arm64Digest.String(), "sha256:", "", 1); got != want {
+		t.Errorf("Publish() loaded %q, wanted the linux/arm64 image %q", got, want)
 	}
 }
