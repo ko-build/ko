@@ -16,9 +16,12 @@ package publish
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"sync"
 
 	"github.com/google/go-containerregistry/pkg/name"
+	v1 "github.com/google/go-containerregistry/pkg/v1"
 	"github.com/google/ko/pkg/build"
 )
 
@@ -78,4 +81,38 @@ func (c *caching) Publish(ctx context.Context, br build.Result, ref string) (nam
 
 func (c *caching) Close() error {
 	return c.inner.Close()
+}
+
+// selectIndexImage picks the image to side-load from an index, for the
+// publishers that can only load a single image (the local daemon and kind).
+//
+// An index holding a single image needs no choosing: that is what ko produces
+// for a single --platform build, and picking by the host's GOOS/GOARCH would
+// reject it whenever the build targeted another platform.
+func selectIndexImage(i v1.ImageIndex, ref string) (v1.Image, error) {
+	im, err := i.IndexManifest()
+	if err != nil {
+		return nil, err
+	}
+	if len(im.Manifests) == 1 && im.Manifests[0].Platform != nil {
+		return i.Image(im.Manifests[0].Digest)
+	}
+
+	goos, goarch := os.Getenv("GOOS"), os.Getenv("GOARCH")
+	if goos == "" {
+		goos = "linux"
+	}
+	if goarch == "" {
+		goarch = "amd64"
+	}
+	for _, manifest := range im.Manifests {
+		if manifest.Platform == nil {
+			continue
+		}
+		if manifest.Platform.OS != goos || manifest.Platform.Architecture != goarch {
+			continue
+		}
+		return i.Image(manifest.Digest)
+	}
+	return nil, fmt.Errorf("failed to find %s/%s image in index for image: %v", goos, goarch, ref)
 }
