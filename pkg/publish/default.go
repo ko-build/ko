@@ -146,7 +146,7 @@ func NewDefault(base string, options ...Option) (Interface, error) {
 	return do.Open()
 }
 
-func (d *defalt) pushResult(ctx context.Context, tag name.Tag, br build.Result) error {
+func (d *defalt) pushResult(ctx context.Context, tag name.Reference, br build.Result) error {
 	mt, err := br.MediaType()
 	if err != nil {
 		return err
@@ -234,13 +234,26 @@ func (d *defalt) Publish(ctx context.Context, br build.Result, s string) (name.R
 	}
 
 	// Check every tag before pushing any of them.
-	tags := make([]name.Tag, 0, len(d.tags))
+	tags := make([]name.Reference, 0, len(d.tags))
 	for _, tagName := range d.tags {
 		tag, err := name.NewTag(fmt.Sprintf("%s:%s", d.namer(d.base, s), tagName), no...)
 		if err != nil {
 			return nil, err
 		}
 		tags = append(tags, tag)
+	}
+	if len(tags) == 0 {
+		// Without any tags, push the result by its digest so that the
+		// reference we return actually exists in the registry.
+		h, err := br.Digest()
+		if err != nil {
+			return nil, err
+		}
+		dig, err := name.NewDigest(fmt.Sprintf("%s@%s", d.namer(d.base, s), h), no...)
+		if err != nil {
+			return nil, err
+		}
+		tags = append(tags, dig)
 	}
 
 	g, ctx := errgroup.WithContext(ctx)

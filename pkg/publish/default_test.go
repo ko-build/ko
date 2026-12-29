@@ -176,6 +176,44 @@ func TestDefaultWithTags(t *testing.T) {
 	}
 }
 
+func TestDefaultWithNoTags(t *testing.T) {
+	for _, br := range []build.Result{img, idx} {
+		base := "blah"
+		importpath := "github.com/Google/go-containerregistry/cmd/crane"
+		expectedRepo := fmt.Sprintf("%s/%s", base, strings.ToLower(importpath))
+
+		server := httptest.NewServer(registry.New())
+		defer server.Close()
+		u, err := url.Parse(server.URL)
+		if err != nil {
+			t.Fatalf("url.Parse(%v) = %v", server.URL, err)
+		}
+
+		repoName := fmt.Sprintf("%s/%s", u.Host, base)
+
+		def, err := publish.NewDefault(repoName, publish.WithTags([]string{}))
+		if err != nil {
+			t.Fatalf("NewDefault() = %v", err)
+		}
+		d, err := def.Publish(context.Background(), br, build.StrictScheme+importpath)
+		if err != nil {
+			t.Fatalf("Publish() = %v", err)
+		}
+		if _, ok := d.(*name.Digest); !ok {
+			t.Errorf("Publish() = %v, wanted a digest reference", d)
+		}
+		if got, want := d.Context().String(), fmt.Sprintf("%s/%s", u.Host, expectedRepo); got != want {
+			t.Errorf("Publish() repository = %v, wanted %v", got, want)
+		}
+
+		// With no tags the image has to be pushed by digest, so the
+		// returned reference must exist in the registry.
+		if _, err := crane.Digest(d.String()); err != nil {
+			t.Errorf("crane.Digest(%v) = %v, wanted the image to be pushed", d, err)
+		}
+	}
+}
+
 func TestDefaultWithReleaseTag(t *testing.T) {
 	img, err := random.Image(1024, 1)
 	if err != nil {
