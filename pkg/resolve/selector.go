@@ -111,12 +111,16 @@ func objMatchesSelector(doc *yaml.Node, selector labels.Selector) bool {
 			// Key Predicate
 			y.WithStringValue("labels"),
 			// Value Predicate
-			y.WithKind(yaml.MappingNode),
+			y.Union(y.WithKind(yaml.MappingNode), y.WithKind(yaml.AliasNode)),
 		)
 
 	node, ok := it()
+	if ok && node.Kind == yaml.AliasNode {
+		node = node.Alias
+		ok = node != nil && node.Kind == yaml.MappingNode
+	}
 
-	// Object has no metadata.labels, verify matching against an empty set.
+	// Match against an empty set if there is no label map.
 	if !ok {
 		node = emptyMapNode
 	}
