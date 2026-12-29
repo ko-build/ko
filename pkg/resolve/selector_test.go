@@ -53,6 +53,22 @@ kind: Pod
 metadata:
   name: rss-site
 `
+	deploymentWithAliasedLabels = `apiVersion: apps/v1
+kind: Deployment
+spec:
+  selector:
+    matchLabels: &labels {app: demo}
+  template:
+    metadata:
+      labels: {app: demo}
+    spec:
+      containers:
+      - name: demo
+        image: nginx:1.28
+metadata:
+  name: demo
+  labels: *labels
+`
 	podList = `apiVersion: v1
 kind: List
 metadata:
@@ -179,6 +195,17 @@ func TestMatchesSelector(t *testing.T) {
 	}, {
 		desc:     "single object with not-has selector",
 		input:    webPod,
+		selector: notHasSelector,
+		matches:  false,
+	}, {
+		desc:     "aliased labels with matching selector",
+		input:    deploymentWithAliasedLabels,
+		selector: selector(`app=demo`),
+		output:   deploymentWithAliasedLabels,
+		matches:  true,
+	}, {
+		desc:     "aliased labels with not-has selector",
+		input:    deploymentWithAliasedLabels,
 		selector: notHasSelector,
 		matches:  false,
 	}, {
