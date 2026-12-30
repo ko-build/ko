@@ -31,8 +31,10 @@ import (
 	"github.com/google/go-containerregistry/pkg/crane"
 	"github.com/google/go-containerregistry/pkg/name"
 	"github.com/google/go-containerregistry/pkg/registry"
+	v1 "github.com/google/go-containerregistry/pkg/v1"
 	"github.com/google/go-containerregistry/pkg/v1/random"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
+	"github.com/google/go-containerregistry/pkg/v1/types"
 	"github.com/google/ko/pkg/build"
 	"github.com/google/ko/pkg/publish"
 	ocimutate "github.com/sigstore/cosign/v3/pkg/oci/mutate"
@@ -271,6 +273,37 @@ func TestDefaultInvalidTagPushesNothing(t *testing.T) {
 	}
 
 	// Give a push of the valid tag time to reach the registry.
+	time.Sleep(200 * time.Millisecond)
+	if n := transport.requests.Load(); n != 0 {
+		t.Errorf("Publish() sent %d requests to the registry, wanted none", n)
+	}
+}
+
+// unsupportedResult reports a media type pushResult does not handle.
+type unsupportedResult struct {
+	v1.Image
+}
+
+func (unsupportedResult) MediaType() (types.MediaType, error) {
+	return types.MediaType("application/x-unsupported"), nil
+}
+
+func TestDefaultUnsupportedMediaTypePushesNothing(t *testing.T) {
+	transport := &blockingTransport{}
+	def, err := publish.NewDefault("registry.example.com/blah",
+		publish.WithTransport(transport),
+	)
+	if err != nil {
+		t.Fatalf("NewDefault() = %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if _, err := def.Publish(ctx, unsupportedResult{img}, build.StrictScheme+"example.com/app"); err == nil {
+		t.Fatal("Publish() = nil, wanted an error")
+	}
+
+	// Give a background push time to reach the registry.
 	time.Sleep(200 * time.Millisecond)
 	if n := transport.requests.Load(); n != 0 {
 		t.Errorf("Publish() sent %d requests to the registry, wanted none", n)
