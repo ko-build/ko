@@ -18,6 +18,8 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
+	"sort"
 
 	"github.com/spf13/cobra"
 )
@@ -50,35 +52,8 @@ func EnumerateFiles(fo *FilenameOptions) chan string {
 			}
 			// For each of the "filenames" we are passed (file or directory) start a
 			// "Walk" to enumerate all of the contained files recursively.
-			err := filepath.Walk(paths, func(path string, fi os.FileInfo, err error) error {
-				if err != nil {
-					return err
-				}
-
-				// If this is a directory, skip it if it isn't the current directory we are
-				// processing (unless we are in recursive mode).  If we decide to process
-				// the directory, and we're in watch mode, then we set up a watch on the
-				// directory.
-				if fi.IsDir() {
-					if path != paths && !fo.Recursive {
-						return filepath.SkipDir
-					}
-					// We don't stream back directories, we just decide to skip them, or not.
-					return nil
-				}
-
-				// Don't check extension if the filepath was passed explicitly
-				if path != paths {
-					switch filepath.Ext(path) {
-					case ".json", ".yaml", ".yml":
-						// Process these.
-					default:
-						return nil
-					}
-				}
-
+			err := walk(paths, paths, fo.Recursive, nil, func(path string) {
 				files <- path
-				return nil
 			})
 			if err != nil {
 				log.Fatalf("Error enumerating files: %v", err)
@@ -86,4 +61,63 @@ func EnumerateFiles(fo *FilenameOptions) chan string {
 		}
 	}()
 	return files
+}
+
+// walk enumerates the files at path, following symlinks (including symlinked
+// directories). root is the path originally passed by the user, which is
+// always emitted regardless of its extension. ancestors holds the resolved
+// paths of the directories currently being walked, so that a symlink pointing
+// back to one of them is skipped instead of looping forever.
+func walk(root, path string, recursive bool, ancestors []string, emit func(string)) error {
+	// os.Stat follows symlinks, unlike the os.Lstat used by filepath.Walk.
+	fi, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+
+	if !fi.IsDir() {
+		// Don't check extension if the filepath was passed explicitly
+		if path != root {
+			switch filepath.Ext(path) {
+			case ".json", ".yaml", ".yml":
+				// Process these.
+			default:
+				return nil
+			}
+		}
+		emit(path)
+		return nil
+	}
+
+	// Skip directories other than the one we were asked to process, unless we
+	// are in recursive mode.
+	if path != root && !recursive {
+		return nil
+	}
+
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return err
+	}
+	if slices.Contains(ancestors, real) {
+		// Symlink loop: this directory is already being walked.
+		return nil
+	}
+	ancestors = append(ancestors, real)
+
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		return err
+	}
+	names := make([]string, 0, len(entries))
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		if err := walk(root, filepath.Join(path, name), recursive, ancestors, emit); err != nil {
+			return err
+		}
+	}
+	return nil
 }

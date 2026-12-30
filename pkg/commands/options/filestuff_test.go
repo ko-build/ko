@@ -69,3 +69,62 @@ func TestEnumerateFiles(t *testing.T) {
 		})
 	}
 }
+
+func TestEnumerateFilesSymlinks(t *testing.T) {
+	dir := t.TempDir()
+	write := func(f string) {
+		t.Helper()
+		p := filepath.Join(dir, f)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := func(target, name string) {
+		t.Helper()
+		if err := os.Symlink(filepath.Join(dir, target), filepath.Join(dir, name)); err != nil {
+			t.Skipf("symlinks not supported: %v", err)
+		}
+	}
+
+	write("root/a.yaml")
+	write("outside/b.yaml")
+	write("outside/nested/c.yml")
+	link("outside", "root/linked")
+	// Loops: a link back to an ancestor, and two directories linking to each other.
+	link("root", "root/loop")
+	link("outside", "outside/self")
+
+	for _, tc := range []struct {
+		name      string
+		recursive bool
+		want      []string
+	}{{
+		name: "non-recursive ignores symlinked directories",
+		want: []string{"root/a.yaml"},
+	}, {
+		name:      "recursive follows symlinked directories and breaks loops",
+		recursive: true,
+		want: []string{
+			"root/a.yaml",
+			"root/linked/b.yaml",
+			"root/linked/nested/c.yml",
+		},
+	}} {
+		t.Run(tc.name, func(t *testing.T) {
+			var got []string
+			for f := range options.EnumerateFiles(&options.FilenameOptions{Filenames: []string{filepath.Join(dir, "root")}, Recursive: tc.recursive}) {
+				rel, err := filepath.Rel(dir, f)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got = append(got, filepath.ToSlash(rel))
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("EnumerateFiles() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
