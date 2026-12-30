@@ -15,6 +15,7 @@
 package build
 
 import (
+	"errors"
 	"strings"
 
 	v1 "github.com/google/go-containerregistry/pkg/v1"
@@ -200,6 +201,9 @@ func withSBOMber(sbom sbomber) Option {
 // WithJobs limits the number of concurrent builds.
 func WithJobs(jobs int) Option {
 	return func(gbo *gobuildOpener) error {
+		if jobs < 0 {
+			return errors.New("jobs must not be negative")
+		}
 		gbo.jobs = jobs
 		return nil
 	}
