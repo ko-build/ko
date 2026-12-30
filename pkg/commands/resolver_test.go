@@ -337,6 +337,49 @@ func TestNewPublisherCanPublish(t *testing.T) {
 	}
 }
 
+// TestNewPublisherUppercaseImportPath checks that --push=false reports the same
+// reference as a real push when the import path has uppercase letters.
+func TestNewPublisherUppercaseImportPath(t *testing.T) {
+	const importpath = "github.com/GoogleCloudPlatform/foo/cmd/MyApp"
+
+	s := httptest.NewServer(registry.New(registry.Logger(log.New(io.Discard, "", 0))))
+	defer s.Close()
+	repo := strings.TrimPrefix(s.URL, "http://") + "/repo"
+
+	for _, test := range []struct {
+		name string
+		po   options.PublishOptions
+	}{
+		{name: "default"},
+		{name: "base import path", po: options.PublishOptions{BaseImportPaths: true}},
+		{name: "preserve import path", po: options.PublishOptions{PreserveImportPaths: true}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var got [2]string
+			for i, push := range []bool{true, false} {
+				po := test.po
+				po.DockerRepo = repo
+				po.Tags = []string{"v1"}
+				po.Push = push
+
+				publisher, err := NewPublisher(&po)
+				if err != nil {
+					t.Fatalf("NewPublisher(): %v", err)
+				}
+				defer publisher.Close()
+				ref, err := publisher.Publish(t.Context(), empty.Image, build.StrictScheme+importpath)
+				if err != nil {
+					t.Fatalf("publisher.Publish() with push=%v: %v", push, err)
+				}
+				got[i] = ref.String()
+			}
+			if got[0] != got[1] {
+				t.Errorf("got %s with push=false, wanted %s", got[1], got[0])
+			}
+		})
+	}
+}
+
 // registryServerWithImage starts a local registry and pushes a random image.
 // Use this to speed up tests, by not having to reach out to gcr.io for the default base image.
 // The registry uses a NOP logger to avoid spamming test logs.

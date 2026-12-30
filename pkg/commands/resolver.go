@@ -300,6 +300,9 @@ type nopPublisher struct {
 
 func (n nopPublisher) Publish(_ context.Context, br build.Result, s string) (name.Reference, error) {
 	s = strings.TrimPrefix(s, build.StrictScheme)
+	// https://github.com/google/go-containerregistry/issues/212
+	s = strings.ToLower(s)
+
 	nm := n.namer(n.repoName, s)
 	if n.tagOnly {
 		if n.tag == "" {
