@@ -42,6 +42,9 @@ The --local flag might be deprecated in the future.
 `
 
 func Validate(po *PublishOptions, bo *BuildOptions) error {
+	if bo.ConcurrentBuilds < 0 {
+		return errors.New("--jobs must not be negative")
+	}
 	po.Jobs = bo.ConcurrentBuilds
 	if po.Bare && po.BaseImportPaths {
 		log.Print(bareBaseFlagsWarning)

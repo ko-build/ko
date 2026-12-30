@@ -16,6 +16,7 @@ package publish
 
 import (
 	"crypto/tls"
+	"errors"
 	"net/http"
 
 	"github.com/google/go-containerregistry/pkg/authn"
@@ -111,6 +112,9 @@ func Insecure(b bool) Option {
 // WithJobs limits the number of concurrent pushes.
 func WithJobs(jobs int) Option {
 	return func(i *defaultOpener) error {
+		if jobs < 0 {
+			return errors.New("jobs must not be negative")
+		}
 		i.jobs = jobs
 		return nil
 	}
