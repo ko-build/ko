@@ -18,6 +18,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"strings"
 	"sync"
 
 	"github.com/google/go-containerregistry/pkg/name"
@@ -94,7 +95,9 @@ func (l *LayoutPublisher) Publish(_ context.Context, br build.Result, s string) 
 		return nil, err
 	}
 
-	dig, err := name.NewDigest(fmt.Sprintf("%s@%s", p, h))
+	// The reference is made from the layout path, but image references must
+	// be lowercase and paths often aren't (e.g. /Users/... on macOS).
+	dig, err := name.NewDigest(fmt.Sprintf("%s@%s", strings.ToLower(string(p)), h))
 	if err != nil {
 		return nil, err
 	}
