@@ -436,3 +436,17 @@ func TestGobuildOptionsDefaultPlatformFromEnv(t *testing.T) {
 		})
 	}
 }
+
+
+func TestGobuildOptionsAllWithSpecificPlatforms(t *testing.T) {
+	for _, bo := range []*options.BuildOptions{
+		{Platforms: []string{"all", "linux/amd64"}},
+		{DefaultPlatforms: []string{"all", "linux/amd64"}},
+		{DefaultPlatforms: []string{"linux/amd64", "all"}},
+	} {
+		_, err := gobuildOptions(bo)
+		if err == nil || !strings.Contains(err.Error(), "all or specific platforms should be used") {
+			t.Errorf("gobuildOptions(%+v) = %v, want all-or-specific error", bo, err)
+		}
+	}
+}
