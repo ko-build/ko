@@ -222,11 +222,11 @@ func TestValidateAllWithSpecificPlatforms(t *testing.T) {
 		{DefaultPlatforms: []string{"all", "linux/amd64"}},
 		{DefaultPlatforms: []string{"linux/amd64", "all"}},
 	} {
-		err := bo.Validate()
+		err := Validate(&PublishOptions{}, bo)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "all or specific platforms should be used")
 	}
 
 	bo := &BuildOptions{DefaultPlatforms: []string{"all"}}
-	require.NoError(t, bo.Validate())
+	require.NoError(t, Validate(&PublishOptions{}, bo))
 }
