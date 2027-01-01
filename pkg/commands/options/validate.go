@@ -52,8 +52,8 @@ func Validate(po *PublishOptions, bo *BuildOptions) error {
 		log.Print(localFlagsWarning)
 	}
 
-	if len(bo.Platforms) > 1 {
-		if slices.Contains(bo.Platforms, "all") {
+	for _, platforms := range [][]string{bo.Platforms, bo.DefaultPlatforms} {
+		if len(platforms) > 1 && slices.Contains(platforms, "all") {
 			return errors.New("all or specific platforms should be used")
 		}
 	}
