@@ -996,7 +996,7 @@ func createTemplateData(ctx context.Context, buildCtx buildContext) (map[string]
 		"Env":       envVars,
 		"GoEnv":     goEnv,
 		"Git":       info.TemplateValue(),
-		"Date":      date.Format(time.RFC3339),
+		"Date":      date.UTC().Format(time.RFC3339),
 		"Timestamp": date.UTC().Unix(),
 	}, nil
 }

@@ -16,12 +16,15 @@ package commands
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/go-containerregistry/pkg/crane"
+	v1 "github.com/google/go-containerregistry/pkg/v1"
 	"github.com/google/go-containerregistry/pkg/v1/random"
 
 	"github.com/google/ko/pkg/commands/options"
@@ -164,6 +167,35 @@ func TestGetBaseImageConcurrentFetch(t *testing.T) {
 			ready.Wait()
 			close(start)
 			wg.Wait()
+		})
+	}
+}
+
+func TestCreationTimeIgnoresLocalTimeZone(t *testing.T) {
+	local := time.Local
+	t.Cleanup(func() { time.Local = local })
+	time.Local = time.FixedZone("UTC+5:30", int((5*time.Hour + 30*time.Minute).Seconds()))
+
+	t.Setenv("SOURCE_DATE_EPOCH", "1700000000")
+	t.Setenv("KO_DATA_DATE_EPOCH", "1700000000")
+
+	for name, get := range map[string]func() (*v1.Time, error){
+		"SOURCE_DATE_EPOCH":  getCreationTime,
+		"KO_DATA_DATE_EPOCH": getKoDataCreationTime,
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := get()
+			if err != nil {
+				t.Fatalf("getting time: %v", err)
+			}
+			// This is how the time ends up in the image config, so it decides the digest.
+			b, err := json.Marshal(got)
+			if err != nil {
+				t.Fatalf("json.Marshal(): %v", err)
+			}
+			if got, want := string(b), `"2023-11-14T22:13:20Z"`; got != want {
+				t.Errorf("got %s, wanted %s", got, want)
+			}
 		})
 	}
 }
