@@ -1594,6 +1594,9 @@ func (g *gobuild) buildAll(ctx context.Context, ref string, baseRef name.Referen
 }
 
 func parseSpec(spec []string) (*platformMatcher, error) {
+	if len(spec) > 1 && slices.Contains(spec, "all") {
+		return nil, errors.New("all or specific platforms should be used")
+	}
 	// Don't bother parsing "all".
 	// Empty slice should never happen because we default to linux/amd64 (or GOOS/GOARCH).
 	if len(spec) == 0 || spec[0] == "all" {
