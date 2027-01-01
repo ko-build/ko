@@ -404,6 +404,16 @@ func TestCreateTemplateData(t *testing.T) {
 		require.Equal(t, expectedTime, actualTimestamp)
 	})
 
+	t.Run("creation time in another time zone", func(t *testing.T) {
+		zone := time.FixedZone("UTC+5:30", int((5*time.Hour + 30*time.Minute).Seconds()))
+		params, err := createTemplateData(context.TODO(), buildContext{
+			creationTime: v1.Time{Time: time.Date(2012, time.November, 2, 3, 38, 0, 0, zone)},
+			dir:          t.TempDir(),
+		})
+		require.NoError(t, err)
+		require.Equal(t, "2012-11-01T22:08:00Z", params["Date"])
+	})
+
 	t.Run("no git available", func(t *testing.T) {
 		dir := t.TempDir()
 		params, err := createTemplateData(context.TODO(), buildContext{dir: dir})

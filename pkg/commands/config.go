@@ -150,7 +150,9 @@ func getTimeFromEnv(env string) (*v1.Time, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the environment variable %s should be the number of seconds since January 1st 1970, 00:00 UTC, got: %w", env, err)
 	}
-	return &v1.Time{Time: time.Unix(seconds, 0)}, nil
+	// Use UTC, because the time zone ends up in the image config and would make
+	// the digest depend on the machine running ko.
+	return &v1.Time{Time: time.Unix(seconds, 0).UTC()}, nil
 }
 
 func getCreationTime() (*v1.Time, error) {
