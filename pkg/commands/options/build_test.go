@@ -214,3 +214,20 @@ func TestOverrideConfigPath(t *testing.T) {
 		})
 	}
 }
+
+
+func TestValidateAllWithSpecificPlatforms(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		bo   *BuildOptions
+	}{
+		{name: "platforms", bo: &BuildOptions{Platforms: []string{"all", "linux/amd64"}}},
+		{name: "default platforms", bo: &BuildOptions{DefaultPlatforms: []string{"all", "linux/amd64"}}},
+		{name: "default platforms all last", bo: &BuildOptions{DefaultPlatforms: []string{"linux/amd64", "all"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			require.ErrorContains(t, tc.bo.Validate(), "all or specific platforms should be used")
+		})
+	}
+	require.NoError(t, (&BuildOptions{DefaultPlatforms: []string{"all"}}).Validate())
+}
