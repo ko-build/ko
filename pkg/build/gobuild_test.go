@@ -2215,3 +2215,20 @@ func TestUpdatePath(t *testing.T) {
 		})
 	}
 }
+
+
+func TestParseSpecAllWithSpecificPlatforms(t *testing.T) {
+	for _, spec := range [][]string{
+		{"all", "linux/amd64"},
+		{"linux/amd64", "all"},
+	} {
+		_, err := parseSpec(spec)
+		if err == nil || !strings.Contains(err.Error(), "all or specific platforms should be used") {
+			t.Errorf("parseSpec(%v) = %v, want all-or-specific error", spec, err)
+		}
+	}
+
+	if _, err := parseSpec([]string{"all"}); err != nil {
+		t.Errorf("parseSpec([all]) = %v, want no error", err)
+	}
+}

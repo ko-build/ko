@@ -22,6 +22,7 @@ import (
 	"io"
 	"os"
 	"path"
+	"slices"
 	"strings"
 	"sync"
 
@@ -45,6 +46,11 @@ func ua() string {
 }
 
 func gobuildOptions(bo *options.BuildOptions) ([]build.Option, error) {
+	for _, platforms := range [][]string{bo.Platforms, bo.DefaultPlatforms} {
+		if len(platforms) > 1 && slices.Contains(platforms, "all") {
+			return nil, errors.New("all or specific platforms should be used")
+		}
+	}
 	creationTime, err := getCreationTime()
 	if err != nil {
 		return nil, err
