@@ -17,6 +17,7 @@ package sbom
 import (
 	"encoding/json"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/google/go-containerregistry/pkg/v1/empty"
@@ -61,6 +62,34 @@ func TestGenerateImageSPDXModuleIDs(t *testing.T) {
 	for _, rel := range doc.Relationships {
 		if !ids[rel.Element] || !ids[rel.Related] {
 			t.Errorf("relationship references an unknown SPDX identifier: %+v", rel)
+		}
+	}
+}
+
+func TestGenerateImageSPDXBuildSettings(t *testing.T) {
+	modules := "app: go1.27.0\n" +
+		"\tpath\texample.com/app\n" +
+		"\tmod\texample.com/app\t(devel)\t\n" +
+		"\tbuild\tCGO_ENABLED=0\n" +
+		"\tbuild\tvcs.revision=abc123\n" +
+		"\tbuild\tvcs.modified=true\n"
+	data, err := GenerateImageSPDX("test", []byte(modules), signed.Image(empty.Image))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc Document
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	var main Package
+	for _, pkg := range doc.Packages {
+		if pkg.Name == "example.com/app" {
+			main = pkg
+		}
+	}
+	for _, want := range []string{"CGO_ENABLED=0", "vcs.revision=abc123", "vcs.modified=true"} {
+		if !strings.Contains(main.SourceInfo, want) {
+			t.Errorf("sourceInfo %q does not contain %s", main.SourceInfo, want)
 		}
 	}
 }

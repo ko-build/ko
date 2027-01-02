@@ -66,6 +66,23 @@ func h1ToSHA256(s string) string {
 
 const dateFormat = "2006-01-02T15:04:05Z"
 
+// buildSettings formats the Go build settings embedded in the binary, such as
+// the VCS revision and CGO_ENABLED, one key=value per line. An empty result
+// is omitted from the SPDX package.
+func buildSettings(bi *debug.BuildInfo) string {
+	if bi == nil || len(bi.Settings) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	for _, s := range bi.Settings {
+		if b.Len() > 0 {
+			b.WriteByte('\n')
+		}
+		fmt.Fprintf(&b, "%s=%s", s.Key, s.Value)
+	}
+	return b.String()
+}
+
 func GenerateImageSPDX(koVersion string, mod []byte, img oci.SignedImage) ([]byte, error) {
 	var err error
 	mod, err = massageGoVersionM(mod)
@@ -147,6 +164,7 @@ func GenerateImageSPDX(koVersion string, mod []byte, img oci.SignedImage) ([]byt
 		LicenseConcluded: NOASSERTION,
 		LicenseDeclared:  NOASSERTION,
 		CopyrightText:    NOASSERTION,
+		SourceInfo:       buildSettings(bi),
 		ExternalRefs: []ExternalRef{{
 			Category: "PACKAGE-MANAGER",
 			Type:     "purl",
