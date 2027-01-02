@@ -27,13 +27,12 @@ import (
 )
 
 func TestPublishImages(t *testing.T) {
-	namespace := "base"
-	s, err := registryServerWithImage(namespace)
+	s, err := registryServerWithImage()
 	if err != nil {
 		t.Fatalf("could not create test registry server: %v", err)
 	}
 	repo := s.Listener.Addr().String()
-	baseImage := fmt.Sprintf("%s/%s", repo, namespace)
+	baseImage := fmt.Sprintf("%s/%s", repo, testBaseNamespace)
 	sampleAppDir, err := sampleAppRelDir()
 	if err != nil {
 		t.Fatalf("sampleAppRelDir(): %v", err)

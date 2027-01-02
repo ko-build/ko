@@ -31,13 +31,12 @@ import (
 )
 
 func TestOverrideDefaultBaseImageUsingBuildOption(t *testing.T) {
-	namespace := "base"
-	s, err := registryServerWithImage(namespace)
+	s, err := registryServerWithImage()
 	if err != nil {
 		t.Fatalf("could not create test registry server: %v", err)
 	}
 	defer s.Close()
-	baseImage := fmt.Sprintf("%s/%s", s.Listener.Addr().String(), namespace)
+	baseImage := fmt.Sprintf("%s/%s", s.Listener.Addr().String(), testBaseNamespace)
 	wantDigest, err := crane.Digest(baseImage)
 	if err != nil {
 		t.Fatalf("crane.Digest(%s): %v", baseImage, err)
@@ -77,7 +76,7 @@ func TestGetBaseImageLocalHonorsCanceledContext(t *testing.T) {
 }
 
 func TestGetBaseImageConcurrentFetch(t *testing.T) {
-	s, err := registryServerWithImage("base")
+	s, err := registryServerWithImage()
 	if err != nil {
 		t.Fatalf("could not create test registry server: %v", err)
 	}
