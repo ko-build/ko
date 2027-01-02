@@ -31,6 +31,8 @@ You can simulate `ko`'s behavior outside of the container image by setting the
 
 > 💡 **Tip:** Symlinks in `kodata` are followed and included as well. For example,
 you can include Git commit information in your image with `ln -s -r .git/HEAD ./cmd/app/kodata/`
+>
+> The `kodata` directory can be a symlink too, for example to share the same assets between commands.
 
 Also note that `http.FileServer` will not serve the `Last-Modified` header
 (or validate `If-Modified-Since` request headers) because `ko` does not embed

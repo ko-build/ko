@@ -1995,6 +1995,97 @@ func TestWalkRecursiveSymlinkWithinAllowedRoot(t *testing.T) {
 	}
 }
 
+// TestTarKoDataSymlinkRoot verifies that kodata can be a symlink itself, with
+// the same rules as the symlinks inside of it.
+func TestTarKoDataSymlinkRoot(t *testing.T) {
+	outside := t.TempDir()
+	if err := os.WriteFile(filepath.Join(outside, "secret.txt"), []byte("secret"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name    string
+		target  string
+		os      string
+		want    []string
+		wantErr string
+	}{{
+		name:   "inside the source tree",
+		target: filepath.Join("..", "shared"),
+		os:     "linux",
+		want:   []string{"/var/run/ko/css", "/var/run/ko/css/a.css", "/var/run/ko/index.html"},
+	}, {
+		name:    "outside the source tree",
+		target:  outside,
+		os:      "linux",
+		wantErr: "outside the allowed root",
+	}, {
+		name:    "missing target",
+		target:  "missing",
+		os:      "linux",
+		wantErr: "filepath.EvalSymlinks",
+	}, {
+		name:   "windows image",
+		target: filepath.Join("..", "shared"),
+		os:     "windows",
+	}} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			for name, content := range map[string]string{
+				".git/HEAD":         "ref: refs/heads/main",
+				"go.mod":            "module example.com/app\n",
+				"app/main.go":       "package main\n\nfunc main() {}\n",
+				"shared/index.html": "index",
+				"shared/css/a.css":  "css",
+			} {
+				file := filepath.Join(dir, filepath.FromSlash(name))
+				if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(file, []byte(content), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.Symlink(tc.target, filepath.Join(dir, "app", "kodata")); err != nil {
+				if runtime.GOOS == "windows" {
+					t.Skipf("skipping kodata symlink test on Windows: %v", err)
+				}
+				t.Fatal(err)
+			}
+
+			g := &gobuild{dir: dir}
+			buf, err := g.tarKoData(newRef("ko://example.com/app/app"), &v1.Platform{OS: tc.os, Architecture: "amd64"})
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("tarKoData() = %v, want error containing %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("tarKoData() = %v", err)
+			}
+
+			var got []string
+			tr := tar.NewReader(buf)
+			for {
+				hdr, err := tr.Next()
+				if errors.Is(err, io.EOF) {
+					break
+				}
+				if err != nil {
+					t.Fatalf("tar.Reader.Next(): %v", err)
+				}
+				if strings.Contains(hdr.Name, "/var/run/ko/") {
+					got = append(got, hdr.Name)
+				}
+			}
+			if diff := cmp.Diff(tc.want, got); diff != "" {
+				t.Errorf("kodata files (-want +got) = %s", diff)
+			}
+		})
+	}
+}
+
 // TestResolveKodataAllowedRoot verifies the boundary is widened to an ancestor
 // candidate (env override) but never narrowed below the kodata root.
 func TestResolveKodataAllowedRoot(t *testing.T) {
