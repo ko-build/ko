@@ -870,7 +870,13 @@ func (g *gobuild) tarKoData(ref reference, platform *v1.Platform) (*bytes.Buffer
 	// gracefully (filepath.Walk skips missing roots), so we fall back to the
 	// raw path as the boundary — no traversal is possible without a root.
 	absAllowedRoot := root
-	if _, statErr := os.Stat(root); statErr == nil {
+	if info, statErr := os.Lstat(root); statErr == nil {
+		// Like the symlinks inside of kodata, see walkRecursive.
+		if platform.OS == "windows" && info.Mode()&os.ModeSymlink != 0 {
+			log.Println("skipping kodata symlink for windows:", root)
+			return buf, nil
+		}
+
 		resolvedRoot, err := filepath.EvalSymlinks(root)
 		if err != nil {
 			return nil, fmt.Errorf("filepath.EvalSymlinks(%q): %w", root, err)
@@ -879,11 +885,26 @@ func (g *gobuild) tarKoData(ref reference, platform *v1.Platform) (*bytes.Buffer
 		if err != nil {
 			return nil, fmt.Errorf("filepath.Abs(%q): %w", resolvedRoot, err)
 		}
+		resolvedPkgDir, err := filepath.EvalSymlinks(filepath.Dir(root))
+		if err != nil {
+			return nil, fmt.Errorf("filepath.EvalSymlinks(%q): %w", filepath.Dir(root), err)
+		}
+		absPkgDir, err := filepath.Abs(resolvedPkgDir)
+		if err != nil {
+			return nil, fmt.Errorf("filepath.Abs(%q): %w", resolvedPkgDir, err)
+		}
 		// Widen the boundary from the kodata directory to the enclosing source
 		// tree so that in-repo symlinks (a top-level LICENSE, shared config
 		// outside the command root, etc.) keep working, while symlinks that
-		// escape the project entirely are still rejected.
-		absAllowedRoot = resolveKodataAllowedRoot(absKodataRoot)
+		// escape the project entirely are still rejected.  kodata can be a
+		// symlink itself, so start from where it is, not from where it points.
+		absAllowedRoot = resolveKodataAllowedRoot(filepath.Join(absPkgDir, filepath.Base(root)))
+		if !withinRoot(absKodataRoot, absAllowedRoot) {
+			return nil, fmt.Errorf("kodata symlink %q resolves to %q which is outside the allowed root %q",
+				root, resolvedRoot, absAllowedRoot)
+		}
+		// filepath.Walk doesn't follow its root when that is a symlink.
+		root = resolvedRoot
 	}
 	return buf, walkRecursive(tw, root, chroot, absAllowedRoot, creationTime, platform)
 }
